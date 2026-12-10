@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xbox Live 4L Checker</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#080d0a;color:#f3f7f4;padding:clamp(14px,4vw,28px) 12px calc(24px + env(safe-area-inset-bottom))}
+main{max-width:850px;margin:auto}
+header{margin:0 0 22px}
+h1{font-size:clamp(27px,5vw,38px);margin:0 0 7px;letter-spacing:-1px}
+.muted{color:#9aa99e;line-height:1.55}
+.panel{background:#111a14;border:1px solid #2a3b30;border-radius:15px;padding:20px;margin:16px 0}
+h2{font-size:18px;margin:0 0 14px}
+label{display:block;color:#bdc9c0;font-size:13px;margin:12px 0 7px}
+select,input,button{font:inherit;font-size:16px;border-radius:9px;padding:12px;width:100%;min-height:46px}
+select,input{background:#09110c;color:#f5f8f5;border:1px solid #34483a}
+button{border:0;background:#107c41;color:white;font-weight:750;cursor:pointer;margin-top:12px}
+button:hover{background:#15924e}
+button:disabled{opacity:.55;cursor:wait}
+button.secondary{background:#293a2e}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:14px 0}
+.stat{background:#09110c;padding:12px 8px;border-radius:9px;text-align:center}
+.stat strong{display:block;font-size:23px}
+.stat span{font-size:11px;color:#9cac9f}
+#results{display:grid;gap:8px}
+.result{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#09110c;border:1px solid #293a2e;border-radius:10px;padding:12px;min-width:0}.result>div:first-child{min-width:0;overflow-wrap:anywhere}.result>div:last-child{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0}
+.tag{font-size:20px;font-weight:800;letter-spacing:2px}
+.detail{font-size:11px;color:#9ba99e;margin-top:4px;line-height:1.4}
+.pill{font-size:10px;font-weight:800;letter-spacing:.3px;text-align:right}
+.available{color:#61e394}.taken{color:#ff8d8d}.unknown{color:#ffd078}
+.copy{width:auto;min-width:64px;min-height:40px;margin:0;padding:8px 10px;background:#293a2e;font-size:12px}
+#message{min-height:20px;font-size:13px;color:#ffd078;line-height:1.5}
+.note{font-size:12px;line-height:1.6;color:#9aa99e}
+a{color:#79d99c}
+@media(max-width:560px){body{padding-left:10px;padding-right:10px}.controls{grid-template-columns:1fr;gap:4px}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.panel{padding:14px;border-radius:12px;margin:12px 0}.actions{grid-template-columns:1fr;gap:2px}.result{padding:10px;gap:8px}.tag{font-size:19px}.pill{font-size:9px;max-width:120px}}
+@media(max-width:360px){.result{align-items:flex-start}.tag{font-size:17px;letter-spacing:1px}.detail{font-size:10px}.copy{min-width:56px;padding:7px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Xbox Live 4L Checker</h1><div class="muted">Generate four-character tags and run live third-party profile lookups.</div></header>
+<section class="panel">
+<h2>Generate candidates</h2>
+<div class="controls">
+<div><label for="mode">Character set</label><select id="mode"><option value="mixed">Letters + numbers</option><option value="letters">Letters only</option></select></div>
+<div><label for="amount">How many</label><select id="amount"><option value="10">10 tags</option><option value="25" selected>25 tags</option><option value="50">50 tags</option><option value="100">100 tags</option></select></div>
+</div>
+<button id="generate">GENERATE 4L TAGS</button>
+<div class="actions"><button id="check" class="secondary" disabled>CHECK ALL</button><button id="download" class="secondary" disabled>EXPORT TXT</button></div>
+<p id="message" role="status">Generate tags to begin.</p>
+</section>
+<section class="panel">
+<h2>Live lookup results</h2>
+<div class="stats"><div class="stat"><strong id="total">0</strong><span>Generated</span></div><div class="stat"><strong id="free">0</strong><span>Likely available</span></div><div class="stat"><strong id="found">0</strong><span>Profile found</span></div><div class="stat"><strong id="unknown">0</strong><span>Unverified</span></div></div>
+<div id="results"><p class="note">Results will appear here.</p></div>
+</section>
+<section class="panel"><h2>Important about accuracy</h2>
+<p class="note">This uses a live third-party profile lookup at XboxGamertag.com. “Likely available” means the provider explicitly reports that no matching gamertag exists; it is not a guarantee that Microsoft will accept the name. A profile lookup is not the same as checking the suffix-free name in Xbox's own change-gamertag flow. Ambiguous responses are marked UNVERIFIED, never guessed.</p>
+<p class="note">Microsoft does not provide a public, unauthenticated bulk availability API. Do not enter your Microsoft password or account tokens into this app. <a href="https://www.xbox.com/" target="_blank" rel="noopener">Confirm a candidate with Xbox</a>.</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let entries=[];let running=false;
+const letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ",digits="0123456789";
+function rand(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n}
+function makeTag(mode){const pool=mode==="letters"?letters:letters+digits;let s=letters[rand(letters.length)];for(let i=1;i<4;i++)s+=pool[rand(pool.length)];return s}
+function generate(){if(running)return;const count=Number($("amount").value),set=new Set();while(set.size<count)set.add(makeTag($("mode").value));entries=[...set].map(tag=>({tag,status:"pending",message:"Not checked yet"}));$("total").textContent=entries.length;$("check").disabled=false;$("download").disabled=false;$("message").textContent=`${entries.length} unique candidates generated.`;render()}
+function counts(){ $("free").textContent=entries.filter(x=>x.status==="likely_available").length;$("found").textContent=entries.filter(x=>x.status==="profile_found").length;$("unknown").textContent=entries.filter(x=>["unverified","rate_limited","pending"].includes(x.status)).length }
+function render(){const root=$("results");root.replaceChildren();if(!entries.length){const p=document.createElement("p");p.className="note";p.textContent="Results will appear here.";root.append(p);return}for(const entry of entries){const row=document.createElement("div");row.className="result";const left=document.createElement("div");const name=document.createElement("div");name.className="tag";name.textContent=entry.tag;const detail=document.createElement("div");detail.className="detail";detail.textContent=entry.message;left.append(name,detail);const right=document.createElement("div");const pill=document.createElement("div");pill.className="pill";const map={pending:["NOT CHECKED","unknown"],likely_available:["LIKELY AVAILABLE","available"],profile_found:["PROFILE FOUND","taken"],unverified:["UNVERIFIED","unknown"],rate_limited:["WAIT / RETRY","unknown"],invalid:["INVALID","taken"]};const[label,cls]=map[entry.status]||["UNVERIFIED","unknown"];pill.textContent=label;pill.classList.add(cls);const copy=document.createElement("button");copy.className="copy";copy.textContent="COPY";copy.onclick=async()=>{try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(entry.tag);else{const temp=document.createElement("textarea");temp.value=entry.tag;temp.setAttribute("readonly","");temp.style.position="fixed";temp.style.opacity="0";document.body.append(temp);temp.select();document.execCommand("copy");temp.remove()}copy.textContent="COPIED";setTimeout(()=>copy.textContent="COPY",1100)}catch(e){copy.textContent="SELECT TAG"}};right.append(pill,copy);row.append(left,right);root.append(row)}counts()}
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function checkAll(){if(running||!entries.length)return;running=true;$("check").disabled=true;$("generate").disabled=true;for(let i=0;i<entries.length;i++){const entry=entries[i];$("message").textContent=`Checking ${i+1} of ${entries.length}: ${entry.tag}`;try{const response=await fetch("/api/check",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gamertag:entry.tag})});const data=await response.json();entry.status=data.status||"unverified";entry.message=data.message||"No definitive result.";if(response.status===429&&data.retryAfterMs){await sleep(data.retryAfterMs+150);i--;continue}}catch(e){entry.status="unverified";entry.message="Could not reach the lookup server."}render();if(i<entries.length-1)await sleep(1900)}running=false;$("check").disabled=false;$("generate").disabled=false;$("message").textContent="Lookup pass finished. Confirm likely-available names with Xbox."}
+function exportTxt(){if(!entries.length)return;const lines=entries.map(x=>`${x.tag}\t${x.status.toUpperCase()}\t${x.message}`);const blob=new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="xbox-4l-check-results.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+$("generate").addEventListener("click",generate);$("check").addEventListener("click",checkAll);$("download").addEventListener("click",exportTxt);
+</script>
+</body>
+</html>
